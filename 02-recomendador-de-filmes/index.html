@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recomendador de filmes com rede neural</title>
+<style>
+  body { font-family: system-ui, sans-serif; background: #14161f; color: #eef; margin: 0; padding: 32px; }
+  main { max-width: 1100px; margin: auto; display: grid; grid-template-columns: 1.6fr 1fr; gap: 32px; }
+  header { grid-column: 1 / -1; }
+  h1 { margin: 0 0 4px; }
+  p { color: #aab; margin: 4px 0; }
+  #filmes { display: flex; flex-wrap: wrap; gap: 8px; align-content: start; }
+  button { background: #222636; color: #eef; border: 1px solid #363c55; border-radius: 20px; padding: 8px 14px; cursor: pointer; font: inherit; font-size: 14px; }
+  button[aria-pressed="true"] { background: #6c5ce7; border-color: #a99cff; }
+  ol { padding: 0; list-style: none; }
+  li { background: #222636; border-radius: 10px; padding: 12px; margin-bottom: 8px; }
+  li small { display: block; color: #aab; }
+  .barra { height: 6px; background: #6c5ce7; border-radius: 3px; margin-top: 6px; }
+  @media (max-width: 760px) { main { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>🎬 O que assistir hoje?</h1>
+    <p>Marque filmes que você curtiu. Uma rede neural, rodando no seu navegador, sugere os próximos.</p>
+    <p id="status">Treinando a rede...</p>
+  </header>
+  <section id="filmes" aria-label="Filmes"></section>
+  <section>
+    <h2>Sugestões para você</h2>
+    <ol id="sugestoes"><li>Escolha pelo menos um filme.</li></ol>
+  </section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
+<script src="filmes.js"></script>
+<script src="recomendador.js"></script>
+<script>
+  const curtidos = new Set();
+  let modelo;
+
+  function atualizar() {
+    const lista = document.getElementById("sugestoes");
+    if (!modelo) return;
+    const resultado = recomendar(tf, modelo, FILMES, [...curtidos]);
+    const gostos = new Set([...curtidos].flatMap((f) => f.generos));
+    lista.innerHTML = resultado.length
+      ? resultado.map(({ filme, nota }) => {
+          const nomes = { acao: "ação", animacao: "animação", comedia: "comédia", ficcao: "ficção" };
+          const comum = filme.generos.filter((g) => gostos.has(g)).map((g) => nomes[g] || g);
+          return `<li><strong>${filme.titulo}</strong> (${filme.ano})
+            <small>nota da rede: ${Math.round(nota * 100)}% · em comum: ${comum.join(", ") || "nenhum gênero"}</small>
+            <div class="barra" style="width:${nota * 100}%"></div></li>`;
+        }).join("")
+      : "<li>Escolha pelo menos um filme.</li>";
+  }
+
+  // ?curtidos=Matrix|Shrek já abre com filmes marcados
+  const iniciais = (new URLSearchParams(location.search).get("curtidos") || "").split("|");
+
+  for (const filme of FILMES) {
+    const botao = document.createElement("button");
+    botao.textContent = filme.titulo;
+    botao.setAttribute("aria-pressed", "false");
+    botao.onclick = () => {
+      curtidos.has(filme) ? curtidos.delete(filme) : curtidos.add(filme);
+      botao.setAttribute("aria-pressed", curtidos.has(filme));
+      atualizar();
+    };
+    document.getElementById("filmes").appendChild(botao);
+    if (iniciais.includes(filme.titulo)) botao.click();
+  }
+
+  const status = document.getElementById("status");
+  treinar(tf, FILMES, (epoca, log) => {
+    status.textContent = `Treinando a rede... rodada ${epoca + 1} de 15 (erro: ${log.loss.toFixed(3)})`;
+  }).then((m) => {
+    modelo = m;
+    status.textContent = "✅ Rede treinada. Pode escolher!";
+    atualizar();
+  });
+</script>
+</body>
+</html>

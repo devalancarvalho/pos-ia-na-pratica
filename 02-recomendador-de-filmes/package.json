@@ -1,0 +1,6 @@
+{
+  "name": "recomendador-de-filmes",
+  "version": "1.0.0",
+  "scripts": { "test": "node teste.js" },
+  "devDependencies": { "@tensorflow/tfjs": "4.22.0" }
+}
