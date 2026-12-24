@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rodovia Neon: a IA que dirige olhando a tela</title>
+<style>
+  body { font-family: system-ui, sans-serif; background: #100c22; color: #eef; margin: 0; padding: 24px; }
+  main { max-width: 1040px; margin: auto; display: flex; flex-wrap: wrap; gap: 24px; }
+  header { width: 100%; } h1 { margin: 0 0 4px; } p { color: #aab; margin: 4px 0; }
+  #jogo { width: 100%; max-width: 720px; border-radius: 12px; border: 2px solid #352a6b; }
+  aside { flex: 1; min-width: 240px; }
+  #visao { width: 240px; height: 180px; image-rendering: pixelated; border: 2px solid #00e5ff; border-radius: 8px; }
+  .acao { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+  .acao span { width: 80px; } .acao div { height: 12px; background: #8a5cff; border-radius: 6px; width: 0; }
+  button { background: #8a5cff; color: #fff; border: 0; border-radius: 20px; padding: 10px 18px; font: inherit; cursor: pointer; margin: 6px 6px 0 0; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>🏁 Rodovia Neon</h1>
+    <p>Uma rede neural aprende a pilotar olhando só os pixels da tela. Tudo no seu navegador.</p>
+    <p id="status">Preparando...</p>
+  </header>
+  <canvas id="jogo" width="720" height="450"></canvas>
+  <aside>
+    <p>O que a IA enxerga (32 × 24)</p>
+    <canvas id="visao" width="32" height="24"></canvas>
+    <p>Decisão do volante</p>
+    <div class="acao"><span>⬅ esquerda</span><div id="p0"></div></div>
+    <div class="acao"><span>⬆ reto</span><div id="p1"></div></div>
+    <div class="acao"><span>➡ direita</span><div id="p2"></div></div>
+    <p id="placar"></p>
+    <button id="modo" disabled>Eu dirijo (setas)</button>
+    <button id="nova" disabled>Nova pista</button>
+  </aside>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
+<script src="jogo.js"></script>
+<script src="piloto.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const g = $("jogo").getContext("2d"), gv = $("visao").getContext("2d");
+  let rede, corrida = novaCorrida(905), humano = false, teclas = {}, pista = 905;
+  addEventListener("keydown", (e) => { teclas[e.key] = true; if (e.key.startsWith("Arrow")) e.preventDefault(); });
+  addEventListener("keyup", (e) => (teclas[e.key] = false));
+  $("modo").onclick = () => { humano = !humano; $("modo").textContent = humano ? "IA dirige" : "Eu dirijo (setas)"; corrida = novaCorrida(pista); $("modo").blur(); };
+  $("nova").onclick = () => { corrida = novaCorrida((pista += 1)); $("nova").blur(); };
+
+  function quadro() {
+    const v = enxergar(corrida);
+    const p = decidir(tf, rede, v);
+    if (corrida.z < CHEGADA) passo(corrida, humano ? (teclas.ArrowRight ? 1 : 0) - (teclas.ArrowLeft ? 1 : 0) : volanteDe(p));
+    desenhar(g, 720, 450, corrida);
+    gv.drawImage(tela, 0, 0);
+    p.forEach((n, i) => ($("p" + i).style.width = n * 140 + "px"));
+    if (corrida.z >= CHEGADA) {
+      g.fillStyle = "#000a"; g.fillRect(0, 150, 720, 130);
+      g.fillStyle = "#fff"; g.textAlign = "center"; g.font = "bold 42px system-ui";
+      g.fillText("🏁 Corrida completa!", 360, 210);
+      g.font = "24px system-ui"; g.fillText(`${corrida.tempo.toFixed(1)} s · ${corrida.batidas} batida(s)`, 360, 252);
+    }
+    $("placar").textContent = `Percurso ${Math.min(100, Math.round((100 * corrida.z) / CHEGADA))}% · batidas ${corrida.batidas} · ${corrida.tempo.toFixed(1)} s`;
+  }
+
+  desenhar(g, 720, 450, corrida);
+  treinar(tf, (t) => ($("status").textContent = t)).then((m) => {
+    rede = m;
+    window.pronto = true;
+    $("status").textContent = humano ? "Sua vez!" : "✅ Treinada. A IA está no volante.";
+    $("modo").disabled = $("nova").disabled = false;
+    setInterval(quadro, DT * 1000);
+  });
+</script>
+</body>
+</html>
