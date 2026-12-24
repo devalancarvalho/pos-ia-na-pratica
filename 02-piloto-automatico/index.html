@@ -81,9 +81,17 @@
   }
   $("treinar").onclick = () => { $("treinar").blur(); aprender(); };
 
+  // Baixa a estrutura e os pesos salvos e monta a rede
+  async function carregar() {
+    const baixar = async (arquivo) => { const r = await fetch(arquivo); if (!r.ok) throw new Error(arquivo); return r; };
+    const { modelTopology, weightsManifest } = await (await baixar("modelo.json")).json();
+    const weightData = await (await baixar("modelo.weights.bin")).arrayBuffer();
+    return tf.loadLayersModel(tf.io.fromMemory({ modelTopology, weightSpecs: weightsManifest[0].weights, weightData }));
+  }
+
   desenhar(g, 720, 450, corrida);
   // Abre com um modelo já treinado; se não conseguir carregar, treina na hora
-  tf.loadLayersModel("modelo.json").then((m) => liberar(m, "✅ Modelo carregado. A IA está no volante."), aprender);
+  carregar().then((m) => liberar(m, "✅ Modelo carregado. A IA está no volante."), aprender);
 </script>
 </body>
 </html>
