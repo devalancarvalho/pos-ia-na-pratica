@@ -1,5 +1,5 @@
 // Visão computacional + rede neural que aprende a dirigir imitando um "professor"
-const VL = 32, VA = 24; // a IA enxerga a tela em 32 x 24 pixels
+const VL = 48, VA = 36; // a IA enxerga a tela em 48 x 36 pixels
 const tela = document.createElement("canvas");
 tela.width = VL; tela.height = VA;
 const olho = tela.getContext("2d", { willReadFrequently: true });
@@ -68,11 +68,11 @@ async function treinar(tf, avisar) {
   };
   avisar("Observando o professor dirigir...");
   await new Promise((r) => setTimeout(r, 50));
-  coletar(dados, 2500, (c) => professor(c), 11);
+  coletar(dados, 3500, (c) => professor(c), 11);
   await ajustar(1);
   // Rodadas 2 e 3: a própria rede dirige e o professor corrige (técnica DAgger)
   for (const rodada of [2, 3]) {
-    coletar(dados, 1200, (c, v) => volanteDe(decidir(tf, rede, v)), 100 * rodada);
+    coletar(dados, 2000, (c, v) => volanteDe(decidir(tf, rede, v)), 100 * rodada);
     await ajustar(rodada);
   }
   return rede;

@@ -25,8 +25,8 @@
   </header>
   <canvas id="jogo" width="720" height="450"></canvas>
   <aside>
-    <p>O que a IA enxerga (32 × 24)</p>
-    <canvas id="visao" width="32" height="24"></canvas>
+    <p>O que a IA enxerga (48 × 36)</p>
+    <canvas id="visao" width="48" height="36"></canvas>
     <p>Decisão do volante</p>
     <div class="acao"><span>⬅ esquerda</span><div id="p0"></div></div>
     <div class="acao"><span>⬆ reto</span><div id="p1"></div></div>
@@ -34,6 +34,7 @@
     <p id="placar"></p>
     <button id="modo" disabled>Eu dirijo (setas)</button>
     <button id="nova" disabled>Nova pista</button>
+    <button id="treinar" disabled>Treinar do zero</button>
   </aside>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
@@ -42,7 +43,7 @@
 <script>
   const $ = (id) => document.getElementById(id);
   const g = $("jogo").getContext("2d"), gv = $("visao").getContext("2d");
-  let rede, corrida = novaCorrida(905), humano = false, teclas = {}, pista = 905;
+  let laco = null, rede, corrida = novaCorrida(905), humano = false, teclas = {}, pista = 905;
   addEventListener("keydown", (e) => { teclas[e.key] = true; if (e.key.startsWith("Arrow")) e.preventDefault(); });
   addEventListener("keyup", (e) => (teclas[e.key] = false));
   $("modo").onclick = () => { humano = !humano; $("modo").textContent = humano ? "IA dirige" : "Eu dirijo (setas)"; corrida = novaCorrida(pista); $("modo").blur(); };
@@ -64,14 +65,25 @@
     $("placar").textContent = `Percurso ${Math.min(100, Math.round((100 * corrida.z) / CHEGADA))}% · batidas ${corrida.batidas} · ${corrida.tempo.toFixed(1)} s`;
   }
 
-  desenhar(g, 720, 450, corrida);
-  treinar(tf, (t) => ($("status").textContent = t)).then((m) => {
+  function liberar(m, texto) {
     rede = m;
     window.pronto = true;
-    $("status").textContent = humano ? "Sua vez!" : "✅ Treinada. A IA está no volante.";
-    $("modo").disabled = $("nova").disabled = false;
-    setInterval(quadro, DT * 1000);
-  });
+    $("status").textContent = texto;
+    $("modo").disabled = $("nova").disabled = $("treinar").disabled = false;
+    laco ??= setInterval(quadro, DT * 1000);
+  }
+  async function aprender() {
+    clearInterval(laco); laco = null; window.pronto = false;
+    $("modo").disabled = $("nova").disabled = $("treinar").disabled = true;
+    const m = await treinar(tf, (t) => ($("status").textContent = t));
+    corrida = novaCorrida(pista);
+    liberar(m, "✅ Treinada agora, no seu navegador.");
+  }
+  $("treinar").onclick = () => { $("treinar").blur(); aprender(); };
+
+  desenhar(g, 720, 450, corrida);
+  // Abre com um modelo já treinado; se não conseguir carregar, treina na hora
+  tf.loadLayersModel("modelo.json").then((m) => liberar(m, "✅ Modelo carregado. A IA está no volante."), aprender);
 </script>
 </body>
 </html>
