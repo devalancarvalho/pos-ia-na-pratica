@@ -1,6 +1,6 @@
 # Pós em IA Aplicada, na prática
 
-Um exemplo próprio para cada disciplina, explicado em linguagem simples.
+Exemplos próprios do que estudo na pós, explicados em linguagem simples.
 
 | Disciplina | Exemplo |
 |---|---|
